@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 
 import caide
-from caide.calibration import REFERENCE_OBSERVATIONS, fit, predicted_output_tps
+from caide.calibration import REFERENCE_OBSERVATIONS, fit
 from caide.costing import CostLayer
 from caide.scaling import ScalingAssumptions, project
 
@@ -65,22 +65,31 @@ def test_the_script_produces_every_published_result(findings):
 def test_validation_figures_are_regenerated(findings):
     """The figures the manuscript quotes, computed rather than typed."""
     validation = findings["validation"]
-    assert validation["n_observations"] == 5.0
-    assert validation["n_within_2x"] == 3.0
-    assert len(validation["observations"]) == 5
+    assert validation["n_observations"] == 4
+    assert validation["n_within_2x"] == 2
+    assert validation["n_within_2x_after"] == 3
+    assert validation["mbu_scale"] == pytest.approx(0.7404131173250055)
+    assert len(validation["observations"]) == 4
     for row in validation["observations"]:
         assert row["predicted"] > 0 and row["measured"] > 0
         assert row["ratio"] == pytest.approx(row["predicted"] / row["measured"],
                                              rel=1e-9)
+    holdout = validation["independent_offline_evaluation"]
+    assert holdout["n_matched"] == holdout["n_observations"] == 32
+    assert holdout["uncalibrated_ratio"]["within_2x"] == 29
+    assert holdout["fixed_calibration_ratio"]["within_2x"] == 30
 
 
-def test_the_ratios_match_a_direct_computation(findings):
-    """The script and the library must agree; a hand-carried number
-    cannot be checked this way, which is the point."""
-    direct = [predicted_output_tps(o) / o.aggregate_output_tps
-              for o in REFERENCE_OBSERVATIONS()]
-    from_script = [row["ratio"] for row in findings["validation"]["observations"]]
-    assert from_script == pytest.approx(direct, rel=1e-9)
+def test_the_predictions_match_table_7(findings):
+    rows = findings["validation"]["observations"]
+    predictions = [(row["id"], round(row["predicted"], 2),
+                    round(row["predicted_after"], 2)) for row in rows]
+    assert predictions == [
+        ("Kolluru", 1095.99, 1095.99),
+        ("Oviedo-long", 2077.82, 1615.66),
+        ("Oviedo-short", 3348.87, 3348.87),
+        ("Louis", 1120.20, 849.04),
+    ]
 
 
 def test_structural_sensitivity_is_regenerated(findings):

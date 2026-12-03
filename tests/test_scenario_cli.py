@@ -284,7 +284,7 @@ def test_cli_init_then_run(tmp_path, capsys):
     assert main(["init", str(path)]) == 0
     assert path.exists()
     assert main(["run", str(path), "--samples", "0"]) == 0
-    assert "cheapest" in capsys.readouterr().out
+    assert "Lowest estimated cost" in capsys.readouterr().out
 
 
 def test_cli_init_refuses_to_clobber(tmp_path, capsys):

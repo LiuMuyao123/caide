@@ -319,9 +319,16 @@ def test_cli_examples_extracts_and_the_result_runs(tmp_path, capsys):
     assert main(["examples", "--extract", str(tmp_path)]) == 0
     target = tmp_path / "examples" / "university_tutoring.yaml"
     assert target.exists()
+    assert target.with_name("calibration_inputs.csv").exists()
+    assert target.with_name("holdout_inputs.csv").exists()
     capsys.readouterr()
     assert main(["run", str(target), "--samples", "0"]) == 0
-    assert "cheapest" in capsys.readouterr().out
+    headline, = [
+        line for line in capsys.readouterr().out.splitlines()
+        if line.startswith("Lowest estimated cost among candidates passing evaluated constraints:")
+    ]
+    assert "api-frontier" in headline
+    assert "Latency remains unverified for 3 workload classes." in headline
 
 
 def test_cli_examples_does_not_clobber_without_force(tmp_path, capsys):

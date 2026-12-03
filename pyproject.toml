@@ -53,7 +53,7 @@ where = ["src"]
 # `pip install caide` followed by the commands in the README and the paper
 # actually works. In v1.0 they did not.
 [tool.setuptools.package-data]
-caide = ["examples/*.yaml", "examples/*.py", "examples/*.md"]
+caide = ["examples/*.yaml", "examples/*.py", "examples/*.md", "examples/*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -56,8 +56,13 @@ def test_the_command_line_reports_the_cheapest_admissible_architecture(hospital_
     quality floors -- for four releases after v10.0 made feasibility the
     ranking criterion, because the fix landed in ReportBundle.cheapest()
     and this command computed its own minimum."""
-    assert "cheapest: onprem-70b" in hospital_run
-    assert "cheapest: onprem-8b-int4" not in hospital_run
+    headline, = [
+        line for line in hospital_run.splitlines()
+        if line.startswith("Lowest estimated cost among candidates passing evaluated constraints:")
+    ]
+    assert "onprem-70b" in headline
+    assert "onprem-8b-int4" not in headline
+    assert "unverified" not in headline
 
 
 def test_the_command_line_names_the_quality_violations(hospital_run):
@@ -101,7 +106,7 @@ def test_a_scenario_with_no_admissible_architecture_says_so(tmp_path):
     proc = _run_cli("run", str(EXAMPLES / "public_helpline.yaml"),
                     "--out", str(tmp_path))
     assert proc.returncode == 0, proc.stderr[-2000:]
-    assert "no architecture meets every declared constraint" in proc.stdout
+    assert "No candidate passed the evaluated constraints. Lowest estimated cost overall:" in proc.stdout
 
 
 def test_every_verb_runs(tmp_path):
