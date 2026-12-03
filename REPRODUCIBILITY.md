@@ -1,14 +1,13 @@
-# CAIDE v17.1.0 revised reproducibility archive
+# Reproducing the CAIDE manuscript revision
 
-This archive contains the source used for the revised CAIDE manuscript. It
-includes the four-observation calibration, the independent 32-configuration
-evaluation, and the qualified CLI headline for the engineering education
-example. The package identifies its base version as v17.1.0.
+This checkout contains the four-observation calibration, the independent
+32-configuration evaluation, and the CLI example for engineering education.
+The software is based on the [archived CAIDE v17.1.0 release](https://doi.org/10.5281/zenodo.22066252).
 
-## Install from the archive
+## Install from the repository
 
-Unzip the archive, open a terminal in the extracted directory, and run these
-commands in a Python 3.9 or newer virtual environment.
+Run these commands from the repository root in a Python 3.9 or newer virtual
+environment.
 
 ```sh
 python -m pip install -e .
@@ -42,7 +41,8 @@ CAIDE's throughput estimate includes prefill.
 The fitted multiplier is approximately 0.7404131173250055, reported as 0.740
 in the manuscript. The run writes `calibration_results.csv`,
 `holdout_results.csv`, and `findings.json` in the chosen output directory.
-Reference outputs are included in `paper_figures/`.
+See the reference [calibration results](paper_figures/calibration_results.csv)
+and [holdout results](docs/validation/holdout_results.csv).
 
 ## Run the engineering education example
 
