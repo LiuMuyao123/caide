@@ -1,0 +1,5 @@
+id,source_url,source_section,framework,reported_model,reported_hardware,precision,caide_model,caide_hardware,tensor_parallel,input_tokens,output_tokens,batch,batch_basis,reported_output_tps,weight_bytes,kv_bytes
+Kolluru,https://arxiv.org/html/2511.17593v1,"Sections 3.1–3.4 and 4.1, Figure 1",vLLM v0.6.1,LLaMA-2-70B,A100 80GB SXM4,fp16,dense-70b,a100-80gb,4,512,256,128,assumed,3245.00,2,2
+Oviedo-long,https://arxiv.org/pdf/2509.20241,"Supplemental Note S1, Table S1, 1024/2048",TensorRT-LLM,Llama 3.1 405B,H100,fp8,dense-405b,h100-sxm,8,1024,2048,64,assumed,3089.16,1,2
+Oviedo-short,https://arxiv.org/pdf/2509.20241,"Supplemental Note S1, Table S1, 128/128",TensorRT-LLM,Llama 3.1 405B,H100,fp8,dense-405b,h100-sxm,8,128,128,256,assumed,3732.40,1,2
+Louis,https://cerebrium.ai/blog/benchmarking-vllm-sglang-tensorrt-for-llama-3-1-ap,Throughput and Conclusion,SGLang,Llama 3.1 70B,H100,fp8,dense-70b,h100-sxm,1,256,512,64,reported,460.00,1,2

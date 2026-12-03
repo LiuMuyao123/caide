@@ -351,6 +351,12 @@ annual cost from A to B."
 
 ## 8. How accurate is it, actually
 
+For the paper revision's four-observation calibration and independent
+32-configuration evaluation, run
+`python examples/reproduce_paper.py --throughput-only --out throughput_results/`
+after extracting the bundled examples. The five-observation comparison below
+documents the historical reference set in the library API.
+
 Version 3.0 of this document asserted that predictions land within a
 factor of two of measured serving stacks. That claim had never been
 tested. Version 4.0 tested it against four published measurements

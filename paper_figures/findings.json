@@ -161,71 +161,65 @@
     }
   },
   "validation": {
+    "mfu_scale": 1.0,
+    "mbu_scale": 0.7404131173250055,
+    "n_observations": 4.0,
+    "log_rmse_before": 0.7313355221415558,
+    "log_rmse_after": 0.7045729485278368,
+    "within_2x_before": 0.5,
+    "within_2x_after": 0.75,
     "observations": [
       {
-        "source": "vLLM, LLaMA-2-70B TP=4, high concurrency (arXiv 2511.17593); states aggregate token throughput",
-        "predicted": 3178.2140745196925,
-        "measured": 3245,
-        "ratio": 0.9794188211154676,
-        "implied_mbu": 0.32813287275124375,
-        "conventions": [
-          "aggregate"
-        ]
+        "id": "Kolluru",
+        "source": "https://arxiv.org/html/2511.17593v1",
+        "measured": 3245.0,
+        "predicted": 1095.9915354711466,
+        "predicted_after": 1095.9915354711466,
+        "ratio": 0.33774777672454437,
+        "ratio_after": 0.33774777672454437
       },
       {
-        "source": "TensorRT-LLM, Llama 3.1 405B TP=8 FP8 (arXiv 2509.20241); table header states Tokens per Second, high concurrency",
+        "id": "Oviedo-long",
+        "source": "https://arxiv.org/pdf/2509.20241",
+        "measured": 3089.16,
         "predicted": 2077.822294351476,
-        "measured": 3089,
-        "ratio": 0.6726520862257935,
-        "implied_mbu": 0.8986562004505969,
-        "conventions": [
-          "aggregate"
-        ]
+        "predicted_after": 1615.6649401515147,
+        "ratio": 0.6726172468734142,
+        "ratio_after": 0.5230110904425522
       },
       {
-        "source": "TensorRT-LLM, Llama 3.1 405B TP=8 FP8 (arXiv 2509.20241); same table",
+        "id": "Oviedo-short",
+        "source": "https://arxiv.org/pdf/2509.20241",
+        "measured": 3732.4,
         "predicted": 3348.8714107871792,
-        "measured": 3732,
-        "ratio": 0.8973396063202517,
-        "implied_mbu": 0.3123331216508669,
-        "conventions": [
-          "aggregate"
-        ]
+        "predicted_after": 3348.8714107871792,
+        "ratio": 0.8972434387491103,
+        "ratio_after": 0.8972434387491103
       },
       {
-        "source": "SGLang, Llama 3.1 70B FP8 on 1xH100 (cerebrium.ai); reported as throughput at batch size 64, read as aggregate",
+        "id": "Louis",
+        "source": "https://cerebrium.ai/blog/benchmarking-vllm-sglang-tensorrt-for-llama-3-1-ap",
+        "measured": 460.0,
         "predicted": 1120.1978298964887,
-        "measured": 460,
+        "predicted_after": 849.0383167717649,
         "ratio": 2.4352126736880186,
-        "implied_mbu": 0.2618484822897363,
-        "conventions": [
-          "aggregate"
-        ]
-      },
-      {
-        "source": "vLLM, Llama 3 8B on 1xA100, 8 concurrent requests. The source does not state its convention; the per-request reading is excluded by admissible_conventions() because it implies a memory-bandwidth utilisation of 1.60, so the aggregate reading is the only physically possible one",
-        "predicted": 600.6678541779245,
-        "measured": 187,
-        "ratio": 3.212127562448794,
-        "implied_mbu": 0.18747691511525258,
-        "conventions": [
-          "aggregate"
-        ]
+        "ratio_after": 1.8457354712429672
       }
     ],
-    "n_observations": 5.0,
-    "n_within_2x": 3.0,
-    "n_over_predicting": 2.0,
-    "within_2x_before": 0.6,
-    "within_2x_after": 0.6,
-    "mbu_scale": 0.5908353878125555,
-    "log_rmse_before": 0.681658871131169,
-    "log_rmse_after": 0.5410742494355563,
-    "n_excluded": 2.0,
-    "n_readmitted": 1.0,
-    "overhead_per_step_seconds": 0.01345,
-    "overhead_per_sequence_seconds": 0.00226,
-    "overhead_degrees_of_freedom": 0.0
+    "n_within_2x": 2,
+    "n_within_2x_after": 3,
+    "independent_offline_evaluation": {
+      "n_observations": 32,
+      "n_matched": 32,
+      "uncalibrated_ratio": {
+        "log_rmse": 0.4359218524415286,
+        "within_2x": 29
+      },
+      "fixed_calibration_ratio": {
+        "log_rmse": 0.4108036316462186,
+        "within_2x": 30
+      }
+    }
   },
   "structural_sensitivity": {
     "variants": {

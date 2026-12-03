@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Reproduce every figure and quantitative claim in the CAIDE paper.
+"""Run the archived CAIDE examples and the paper's throughput evaluation.
 
 Run from the repository root:
 
-    python examples/reproduce_paper.py --out paper_figures/
+    python examples/reproduce_paper.py --throughput-only --out throughput_results/
 
-Everything is seeded, so the numbers printed here are the numbers in the
-paper. If a future change to the model moves them, this script is where
-that shows up first.
+Omit --throughput-only to also run the original worked examples.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 from pathlib import Path
 
@@ -32,6 +31,8 @@ from caide import (
     sensitivity,
 )
 from caide import plotting
+from caide.calibration import Observation, fit, predicted_output_tps
+from caide.examples.run_holdout import run_holdout
 from caide.scaling import ScalingAssumptions, project
 
 EXAMPLES = Path(__file__).resolve().parent
@@ -552,78 +553,73 @@ def result_jevons(out: Path) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Result 8: validation against published measurements
-#
-# Added in v13.0. Through v12.0 the manuscript's validation paragraph -- the
-# one place a reader looks to decide whether to trust anything else -- was
-# not produced here. Its figures were carried by hand while the script's
-# own preamble said every result below was regenerated under a fixed seed.
-# They had moved twice: v7.0 changed every predicted-to-measured ratio and
-# v10.0 re-derived the framework overhead constants.
+# Result 8: calibrate on Table 7 and evaluate on the independent benchmark.
 # ---------------------------------------------------------------------------
+
+def calibration_observation(row: dict) -> Observation:
+    model = get_model(row["caide_model"]).with_precision(
+        float(row["weight_bytes"]), float(row["kv_bytes"])
+    )
+    return Observation(
+        model=model,
+        hardware=get_hardware(row["caide_hardware"]),
+        n_accelerators=int(row["tensor_parallel"]),
+        batch=int(row["batch"]),
+        tokens_in=int(row["input_tokens"]),
+        tokens_out=int(row["output_tokens"]),
+        measured_output_tps=float(row["reported_output_tps"]),
+        precision=row["precision"],
+        source=row["source_url"],
+        convention="aggregate",
+    )
+
 
 def result_validation(out: Path) -> dict:
     banner("RESULT 8  Validation against published serving measurements")
-    from caide.calibration import (
-        FRAMEWORK_OVERHEAD_REFERENCE,
-        REFERENCE_OBSERVATIONS,
-        EXCLUDED_OBSERVATIONS,
-        READMITTED_OBSERVATIONS,
-        admissible_conventions,
-        fit,
-        implied_mbu,
-        predicted_output_tps,
-    )
-
-    observations = REFERENCE_OBSERVATIONS()
-    print(f"  {'configuration':<44}{'pred':>8}{'meas':>8}{'ratio':>7}{'MBU':>7}")
-    print("  " + "-" * 74)
-    rows = []
-    for obs in observations:
-        predicted = predicted_output_tps(obs)
-        ratio = predicted / obs.aggregate_output_tps
-        mbu = implied_mbu(obs, "aggregate")
-        rows.append({"source": obs.source, "predicted": predicted,
-                     "measured": obs.aggregate_output_tps, "ratio": ratio,
-                     "implied_mbu": mbu,
-                     "conventions": admissible_conventions(obs)})
-        print(f"  {obs.source[:44]:<44}{predicted:>8.0f}"
-              f"{obs.aggregate_output_tps:>8.0f}{ratio:>7.2f}{mbu:>7.2f}")
-
-    within = [r for r in rows if 0.5 <= r["ratio"] <= 2.0]
-    over = [r for r in rows if r["ratio"] > 1.0]
+    with (EXAMPLES / "calibration_inputs.csv").open(encoding="utf-8", newline="") as stream:
+        inputs = list(csv.DictReader(stream))
+    observations = [calibration_observation(row) for row in inputs]
     result = fit(observations)
-    summary = result.summary()
+    if result.n_observations != len(inputs):
+        raise RuntimeError(f"Calibration skipped observations: {result.skipped}")
 
-    print(f"\n  within a factor of two   {len(within)} of {len(rows)}")
-    print(f"  over-predicts            {len(over)} of {len(rows)}")
-    print(f"  calibration lifts the within-2x fraction "
-          f"{summary['within_2x_before']:.0%} -> {summary['within_2x_after']:.0%}")
-    print(f"  mbu_scale                {summary['mbu_scale']:.3f}")
-    print(f"  excluded / readmitted    {len(EXCLUDED_OBSERVATIONS)} / "
-          f"{len(READMITTED_OBSERVATIONS)}")
-    print("\n  The overhead constants are a two-point fit to two parameters:")
-    print(f"  {FRAMEWORK_OVERHEAD_REFERENCE['degrees_of_freedom']} degrees of "
-          f"freedom, status \"{FRAMEWORK_OVERHEAD_REFERENCE['status']}\".")
+    rows = []
+    for row, obs in zip(inputs, observations):
+        predicted = predicted_output_tps(obs)
+        calibrated = predicted_output_tps(obs, mbu_scale=result.mbu_scale)
+        if predicted is None or calibrated is None:
+            raise RuntimeError(f"Calibration predictions are unavailable for {row['id']}")
+        measured = obs.aggregate_output_tps
+        rows.append({
+            "id": row["id"],
+            "source": obs.source,
+            "measured": measured,
+            "predicted": predicted,
+            "predicted_after": calibrated,
+            "ratio": predicted / measured,
+            "ratio_after": calibrated / measured,
+        })
+    with (out / "calibration_results.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+    within_before = sum(0.5 <= row["ratio"] <= 2.0 for row in rows)
+    within_after = sum(0.5 <= row["ratio_after"] <= 2.0 for row in rows)
+    print(f"  Calibration observations: {len(rows)}")
+    print(f"  Decode bandwidth multiplier: {result.mbu_scale:.3f} ({result.mbu_scale!r})")
+    print(f"  Log RMSE: {result.log_rmse_before:.3f} -> {result.log_rmse_after:.3f}")
+    print(f"  Within a factor of two: {within_before}/{len(rows)} -> {within_after}/{len(rows)}")
+    print("\nIndependent offline evaluation with the fitted multiplier held fixed")
+    holdout = run_holdout(EXAMPLES / "holdout_inputs.csv", out / "holdout_results.csv",
+                          result.mbu_scale)
 
     return {
+        **result.summary(),
         "observations": rows,
-        "n_observations": float(len(rows)),
-        "n_within_2x": float(len(within)),
-        "n_over_predicting": float(len(over)),
-        "within_2x_before": summary["within_2x_before"],
-        "within_2x_after": summary["within_2x_after"],
-        "mbu_scale": summary["mbu_scale"],
-        "log_rmse_before": summary["log_rmse_before"],
-        "log_rmse_after": summary["log_rmse_after"],
-        "n_excluded": float(len(EXCLUDED_OBSERVATIONS)),
-        "n_readmitted": float(len(READMITTED_OBSERVATIONS)),
-        "overhead_per_step_seconds":
-            FRAMEWORK_OVERHEAD_REFERENCE["per_step_seconds"],
-        "overhead_per_sequence_seconds":
-            FRAMEWORK_OVERHEAD_REFERENCE["per_sequence_seconds"],
-        "overhead_degrees_of_freedom":
-            float(FRAMEWORK_OVERHEAD_REFERENCE["degrees_of_freedom"]),
+        "n_within_2x": within_before,
+        "n_within_2x_after": within_after,
+        "independent_offline_evaluation": holdout,
     }
 
 
@@ -773,10 +769,17 @@ def result_provenance_and_routing(out: Path) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", default="paper_figures")
+    parser.add_argument("--throughput-only", action="store_true",
+                        help="Run the calibration and independent offline evaluation")
     args = parser.parse_args()
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+
+    if args.throughput_only:
+        findings = {"validation": result_validation(out)}
+        (out / "findings.json").write_text(json.dumps(findings, indent=2), encoding="utf-8")
+        return 0
 
     findings = {
         "regime_dependence": result_regime_dependence(out),
@@ -799,7 +802,7 @@ def main() -> int:
         title="Annual cost of ownership by layer (engineering education)")
 
     (out / "findings.json").write_text(json.dumps(findings, indent=2,
-                                                  default=str))
+                                                  default=str), encoding="utf-8")
     banner("DONE")
     for f in sorted(out.glob("*.png")):
         print(f"  {f}")

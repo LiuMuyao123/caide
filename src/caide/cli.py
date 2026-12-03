@@ -136,21 +136,23 @@ def cmd_run(args: argparse.Namespace) -> int:
               f"{rep:>10}{r.annual_carbon_kg/1000:>9.1f}")
     _echo()
 
-    # Cheapest *admissible*, not cheapest. The v10.0 audit made
-    # feasibility the ranking criterion and the fix landed in
-    # ReportBundle.cheapest(); this command computed its own minimum and
-    # kept reporting an architecture that missed every declared quality
-    # floor. Four rounds of headline fixes never reached here because the
-    # command line is a second assembly of the same pipeline.
     admissible = [(n, r) for n, r in ordered if r.feasible]
     best_name, best = (admissible or ordered)[0]
-    if not admissible:
-        _echo("  ! no architecture meets every declared constraint; the "
-              "cheapest overall is shown, and a mixed workload of this "
-              "shape needs routing rather than one architecture")
+    annual_cost = _money(best.total).replace(" ", "")
+    cost = f"{best_name} ({annual_cost}/yr)."
+    if admissible:
+        headline = ("Lowest estimated cost among candidates passing evaluated "
+                    f"constraints: {cost}")
+    else:
+        headline = ("No candidate passed the evaluated constraints. "
+                    f"Lowest estimated cost overall: {cost}")
+    if best.slo_unevaluated:
+        count = len(best.slo_unevaluated)
+        classes = "class" if count == 1 else "classes"
+        headline += f" Latency remains unverified for {count} workload {classes}."
+    _echo(headline)
     share = best.share()
     infra = share.get("compute_serving", 0) + share.get("model_access", 0)
-    _echo(f"cheapest: {best_name}  ({_money(best.total)}/yr)")
     _echo(f"  inference is {infra:.0%} of TCO; "
           f"{1-infra:.0%} sits in layers that do not shrink with token prices")
     if best.review_hours_annual > 0:
@@ -550,6 +552,7 @@ def cmd_examples(args: argparse.Namespace) -> int:
     scenarios = [e for e in entries if e.endswith((".yaml", ".yml"))]
     scripts = [e for e in entries if e.endswith(".py")]
     docs = [e for e in entries if e.endswith(".md")]
+    datasets = [e for e in entries if e.endswith(".csv")]
 
     if not args.extract:
         _echo(_rule("="))
@@ -565,6 +568,10 @@ def cmd_examples(args: argparse.Namespace) -> int:
         if docs:
             _echo("\ndocumentation")
             for name in docs:
+                _echo(f"  {name}")
+        if datasets:
+            _echo("\nbenchmark inputs")
+            for name in datasets:
                 _echo(f"  {name}")
         _echo("\nextract them with:")
         _echo("  caide examples --extract .")
